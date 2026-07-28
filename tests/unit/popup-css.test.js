@@ -33,6 +33,12 @@ test("popup renders a compact custom-image summary", async () => {
     );
 });
 
+test("fresh rule remove action uses undo styling", async () => {
+    const css = await readFile(new URL("../../src/popup/popup.css", import.meta.url), "utf8");
+
+    assert.match(css, /\.remove-button--undo\s*{[^}]*background:\s*rgba\(37,\s*99,\s*235,\s*0\.1\);/s);
+});
+
 function getRule(css, selector) {
     const match = css.match(new RegExp(`${selector}\\s*{([^}]*)}`));
 
