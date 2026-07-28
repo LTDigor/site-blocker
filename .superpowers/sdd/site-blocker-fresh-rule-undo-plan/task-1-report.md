@@ -57,3 +57,20 @@ Result:
 - Risk: existing behavior for reloading the popup while a rule is fresh is intentionally unchanged (it becomes a normal `×` rule on reload).
 - No storage schema changes introduced.
 - No unrelated files or features were modified.
+
+## Fix round 2 report: popup reopen regression
+
+### Changed files
+- `tests/unit/popup-current-site.test.js`
+
+### Command
+```bash
+node --test tests/unit/popup-current-site.test.js tests/unit/popup-css.test.js
+```
+
+### Focused test output
+- Focused popup tests: 31 passed, 0 failed.
+- Added regression: `fresh rule does not stay fresh after reopening popup` (proved persisted rule renders `×` and opens challenge).
+
+### Coverage
+- Reuses existing popup-focused coverage for list render/remove flows, now explicitly covers cross-session reopen behavior for freshly added rules.

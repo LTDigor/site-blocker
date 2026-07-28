@@ -390,6 +390,47 @@ test("a re-added rule is fresh again and stays undoable", async (t) => {
     assert.deepEqual(state.blockedSites, []);
 });
 
+test("fresh rule does not stay fresh after reopening popup", async (t) => {
+    const firstSession = await setupPopupTest({
+        activeTab: {
+            id: 42,
+            url: "https://example.com/"
+        }
+    });
+    const { cleanup: cleanupFirstSession } = firstSession;
+    t.after(() => {
+        cleanupFirstSession();
+    });
+
+    firstSession.elements.siteInput.value = "example.com";
+    await firstSession.elements.ruleForm.onsubmit({
+        preventDefault() {}
+    });
+
+    assert.deepEqual(firstSession.state.blockedSites, ["example.com"]);
+
+    const { elements, state, cleanup } = await setupPopupTest({
+        activeTab: {
+            id: 42,
+            url: "https://example.com/"
+        },
+        initialState: firstSession.state
+    });
+    t.after(cleanup);
+
+    const removeButton = elements.list.children[0].children[2];
+    assert.equal(removeButton.textContent, "×");
+    assert.equal(removeButton.className.includes("remove-button--undo"), false);
+
+    removeButton.onclick();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    assert.equal(elements.unblockDialog.open, true);
+    assert.equal(elements.challengeDialogTitle.textContent, "Remove blocked site?");
+    assert.deepEqual(state.blockedSites, ["example.com"]);
+});
+
 test("temporarily unblocking a blocked site confirms with block image preview", async (t) => {
     const now = 1_700_000_000_000;
     const { elements, chrome, state, cleanup } = await setupPopupTest({
