@@ -114,6 +114,15 @@ test("matches regex paths", () => {
     assert.equal(matchesUrl("https://example.com/articles/latest", rules), false);
 });
 
+test("root-only regex matches the site root without becoming a domain rule", () => {
+    const rule = parseRule("ozon.ru/^$");
+
+    assert.equal(rule.type, "regex");
+    assert.equal(matchesUrl("https://ozon.ru/", [rule]), true);
+    assert.equal(matchesUrl("https://www.ozon.ru/", [rule]), true);
+    assert.equal(matchesUrl("https://ozon.ru/product", [rule]), false);
+});
+
 test("matches IDN domains", () => {
     const rules = [parseRule("ввв.рф")];
 

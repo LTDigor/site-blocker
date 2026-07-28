@@ -80,6 +80,13 @@ export function validateLocalImageFile(file, maxSizeBytes = 4 * 1024 * 1024) {
     };
 }
 
+export function getRuleType(rule) {
+    const pathStartIndex = rule.indexOf("/");
+    if (pathStartIndex === -1) return "domain";
+
+    return rule.slice(pathStartIndex + 1).startsWith("^") ? "regex" : "path";
+}
+
 export function normalizeStoredRules(rules) {
     const normalizedRules = [];
     const seenRules = new Set();

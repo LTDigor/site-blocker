@@ -150,9 +150,10 @@
         const blockedRule = findMatchingRawRule(globalThis.location.href, rawRules, temporaryUnblocks);
         if (!blockedRule) return;
 
-        globalThis.location.replace(nativeApi.runtime.getURL(
-            `${BLOCKED_PAGE_PATH}?blockedRule=${encodeURIComponent(blockedRule)}#${globalThis.location.href}`
-        ));
+        const blockedPageUrl = nativeApi.runtime.getURL(BLOCKED_PAGE_PATH);
+        globalThis.location.replace(
+            `${blockedPageUrl}?blockedRule=${encodeURIComponent(blockedRule)}#${globalThis.location.href}`
+        );
     }
 
     let urlWatcherIntervalId = null;

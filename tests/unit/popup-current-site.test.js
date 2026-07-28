@@ -23,6 +23,12 @@ test("adding the current site saves it and opens the block page immediately", as
             }
         }
     ]);
+    assert.equal(
+        chrome.runtime.requestedPaths.includes(
+            "src/blocked/block.html?blockedRule=example.com#https://www.example.com/news"
+        ),
+        false
+    );
 });
 
 test("adding an already blocked current site still opens the block page", async (t) => {
@@ -80,6 +86,150 @@ test("blocked sites starts collapsed and expands when clicked", async (t) => {
     assert.equal(elements.rulesContent.hidden, true);
     assert.equal(elements.rulesToggle["aria-expanded"], "false");
     assert.equal(elements.rulesSection.classList.has("is-collapsed"), true);
+});
+
+test("manual regex rules keep their exact value and show a regex badge", async (t) => {
+    const { elements, state, cleanup } = await setupPopupTest({
+        activeTab: {
+            id: 42,
+            url: "https://example.com/"
+        }
+    });
+    t.after(cleanup);
+
+    elements.siteInput.value = "ozon.ru/^$";
+    await elements.ruleForm.onsubmit({
+        preventDefault() {}
+    });
+
+    const ruleDetails = elements.list.children[0].children[0];
+    assert.deepEqual(state.blockedSites, ["ozon.ru/^$"]);
+    assert.equal(ruleDetails.children[0].textContent, "ozon.ru/^$");
+    assert.equal(ruleDetails.children[1].textContent, "Regex");
+    assert.equal(ruleDetails.children[1].className, "rule-type rule-type-regex");
+});
+
+test("popup shows the saved custom image preview and file name", async (t) => {
+    const customImage = "data:image/png;base64,custom";
+    const { elements, cleanup } = await setupPopupTest({
+        activeTab: {
+            id: 42,
+            url: "https://example.com/"
+        },
+        initialState: {
+            blockedImageDataUrl: customImage,
+            blockedImageFileName: "focus-screen.png"
+        }
+    });
+    t.after(cleanup);
+
+    assert.equal(elements.imageState.textContent, "Custom");
+    assert.equal(elements.imagePreview.src, customImage);
+    assert.equal(elements.imageFileName.textContent, "focus-screen.png");
+    assert.equal(elements.imageFileName.title, "focus-screen.png");
+    assert.equal(elements.resetImageBtn.disabled, false);
+});
+
+test("popup labels legacy custom images without stored file metadata", async (t) => {
+    const { elements, cleanup } = await setupPopupTest({
+        activeTab: {
+            id: 42,
+            url: "https://example.com/"
+        },
+        initialState: {
+            blockedImageDataUrl: "data:image/png;base64,legacy"
+        }
+    });
+    t.after(cleanup);
+
+    assert.equal(elements.imagePreview.src, "data:image/png;base64,legacy");
+    assert.equal(elements.imageFileName.textContent, "Custom image");
+});
+
+test("choosing a local image saves its data and file name together", async (t) => {
+    const customImage = "data:image/png;base64,new";
+    const { elements, chrome, state, cleanup } = await setupPopupTest({
+        activeTab: {
+            id: 42,
+            url: "https://example.com/"
+        }
+    });
+    t.after(cleanup);
+
+    globalThis.FileReader = class {
+        readAsDataURL() {
+            this.result = customImage;
+            this.onload();
+        }
+    };
+    elements.imageInput.files = [{
+        name: "new-focus.png",
+        type: "image/png",
+        size: 1024
+    }];
+
+    elements.imageInput.onchange();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    assert.equal(state.blockedImageDataUrl, customImage);
+    assert.equal(state.blockedImageFileName, "new-focus.png");
+    assert.equal(elements.imagePreview.src, customImage);
+    assert.equal(elements.imageFileName.textContent, "new-focus.png");
+    assert.equal(elements.imageHint.textContent, "Local block image saved.");
+    assert.deepEqual(chrome.storage.local.setCalls, [{
+        blockedImageDataUrl: customImage,
+        blockedImageFileName: "new-focus.png"
+    }]);
+});
+
+test("reset removes both the custom image and its file metadata", async (t) => {
+    const { elements, chrome, state, cleanup } = await setupPopupTest({
+        activeTab: {
+            id: 42,
+            url: "https://example.com/"
+        },
+        initialState: {
+            blockedImageDataUrl: "data:image/png;base64,custom",
+            blockedImageFileName: "focus-screen.png"
+        }
+    });
+    t.after(cleanup);
+
+    await elements.resetImageBtn.onclick();
+
+    assert.equal(state.blockedImageDataUrl, undefined);
+    assert.equal(state.blockedImageFileName, undefined);
+    assert.equal(elements.imageState.textContent, "Default");
+    assert.equal(elements.imageFileName.textContent, "Default image");
+    assert.equal(elements.resetImageBtn.disabled, true);
+    assert.deepEqual(chrome.storage.local.removeCalls, [[
+        "blockedImageDataUrl",
+        "blockedImageFileName"
+    ]]);
+});
+
+test("popup falls back to the default preview when saved image data is invalid", async (t) => {
+    const { elements, cleanup } = await setupPopupTest({
+        activeTab: {
+            id: 42,
+            url: "https://example.com/"
+        },
+        initialState: {
+            blockedImageDataUrl: "data:image/invalid",
+            blockedImageFileName: "broken.png"
+        }
+    });
+    t.after(cleanup);
+
+    elements.imagePreview.onerror();
+
+    assert.equal(
+        elements.imagePreview.src,
+        "chrome-extension://test/assets/images/image.jpg"
+    );
+    assert.equal(elements.imageHint.textContent, "Saved image could not be displayed.");
+    assert.equal(elements.imageHint.classList.has("is-error"), true);
 });
 
 test("temporarily unblocking a blocked site confirms with block image preview", async (t) => {
@@ -524,6 +674,8 @@ function createPopupElements() {
         "imageInput",
         "imageHint",
         "imageState",
+        "imagePreview",
+        "imageFileName",
         "resetImageBtn",
         "list",
         "counter",
@@ -659,7 +811,9 @@ function createClassListMock() {
 function createChromeMock(state, activeTab) {
     return {
         runtime: {
+            requestedPaths: [],
             getURL(path) {
+                this.requestedPaths.push(path);
                 return `chrome-extension://test/${path}`;
             },
             sendMessage(message, callback) {
@@ -677,16 +831,20 @@ function createChromeMock(state, activeTab) {
         },
         storage: {
             local: {
+                setCalls: [],
+                removeCalls: [],
                 get(keys, callback) {
                     const result = Object.fromEntries(keys.map((key) => [key, state[key]]));
                     callback?.(result);
                     return result;
                 },
                 set(nextState, callback) {
+                    this.setCalls.push({ ...nextState });
                     Object.assign(state, nextState);
                     callback?.();
                 },
                 remove(keys, callback) {
+                    this.removeCalls.push(Array.isArray(keys) ? [...keys] : keys);
                     for (const key of Array.isArray(keys) ? keys : [keys]) {
                         delete state[key];
                     }

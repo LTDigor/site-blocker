@@ -1,4 +1,10 @@
-import { getCurrentSiteFromUrl, normalizeStoredRules, validateLocalImageFile, validateRuleInput } from "./validation.js";
+import {
+    getCurrentSiteFromUrl,
+    getRuleType,
+    normalizeStoredRules,
+    validateLocalImageFile,
+    validateRuleInput
+} from "./validation.js";
 import {
     extensionRuntime,
     extensionStorage,
@@ -18,6 +24,8 @@ const rulesContent = documentRef.getElementById("rulesContent");
 const imageInput = documentRef.getElementById("imageInput");
 const imageHint = documentRef.getElementById("imageHint");
 const imageState = documentRef.getElementById("imageState");
+const imagePreview = documentRef.getElementById("imagePreview");
+const imageFileName = documentRef.getElementById("imageFileName");
 const resetImageButton = documentRef.getElementById("resetImageBtn");
 const list = documentRef.getElementById("list");
 const counter = documentRef.getElementById("counter");
@@ -39,6 +47,7 @@ const cancelUnblockButton = documentRef.getElementById("cancelUnblockBtn");
 const confirmUnblockButton = documentRef.getElementById("confirmUnblockBtn");
 
 const BLOCKED_IMAGE_STORAGE_KEY = "blockedImageDataUrl";
+const BLOCKED_IMAGE_FILE_NAME_STORAGE_KEY = "blockedImageFileName";
 const TEMPORARY_UNBLOCKS_KEY = "temporaryUnblocks";
 const TEMPORARY_UNBLOCK_DURATION_MS = 5 * 60 * 1000;
 const DEFAULT_BLOCK_IMAGE_URL = hasExtensionApi() ?
@@ -103,6 +112,17 @@ function render(sites, temporaryUnblocks = currentTemporaryUnblocks) {
         ruleText.textContent = site;
         ruleText.title = site;
 
+        const ruleType = getRuleType(site);
+        if (ruleType === "regex") {
+            const typeBadge = documentRef.createElement("span");
+            typeBadge.className = "rule-type rule-type-regex";
+            typeBadge.textContent = "Regex";
+            ruleDetails.appendChild(ruleText);
+            ruleDetails.appendChild(typeBadge);
+        } else {
+            ruleDetails.appendChild(ruleText);
+        }
+
         const unblockStatus = documentRef.createElement("span");
         unblockStatus.className = "rule-status";
         const expiresAt = currentTemporaryUnblocks[site];
@@ -128,7 +148,6 @@ function render(sites, temporaryUnblocks = currentTemporaryUnblocks) {
             openRemoveDialog(site);
         };
 
-        ruleDetails.appendChild(ruleText);
         ruleDetails.appendChild(unblockStatus);
         li.appendChild(ruleDetails);
         li.appendChild(unblock);
@@ -210,9 +229,23 @@ function setImageHint(message, isError = false) {
     imageHint.classList.toggle("is-error", isError);
 }
 
-function renderImageState(hasCustomImage) {
+function renderImageState(customImageUrl = "", customFileName = "") {
+    const hasCustomImage = Boolean(customImageUrl);
+    const displayName = hasCustomImage ? (customFileName || "Custom image") : "Default image";
+
     imageState.textContent = hasCustomImage ? "Custom" : "Default";
     resetImageButton.disabled = !hasCustomImage;
+    imageFileName.textContent = displayName;
+    imageFileName.title = displayName;
+    imagePreview.onerror = () => {
+        imagePreview.onerror = null;
+        imagePreview.src = DEFAULT_BLOCK_IMAGE_URL;
+
+        if (hasCustomImage) {
+            setImageHint("Saved image could not be displayed.", true);
+        }
+    };
+    imagePreview.src = customImageUrl || DEFAULT_BLOCK_IMAGE_URL;
 }
 
 function cleanTemporaryUnblocks(temporaryUnblocks = {}, sites = currentSites, now = Date.now()) {
@@ -454,9 +487,12 @@ function saveBlockedImage(file) {
 
     reader.onload = () => {
         storage
-            .set({ [BLOCKED_IMAGE_STORAGE_KEY]: reader.result })
+            .set({
+                [BLOCKED_IMAGE_STORAGE_KEY]: reader.result,
+                [BLOCKED_IMAGE_FILE_NAME_STORAGE_KEY]: file.name
+            })
             .then(() => {
-                renderImageState(true);
+                renderImageState(reader.result, file.name);
                 setImageHint("Local block image saved.");
             })
             .catch((error) => {
@@ -508,12 +544,13 @@ function saveRule(rule, successMessage, duplicateMessage, callback) {
 async function openBlockPage(tabId, site, blockedUrl = "") {
     if (!tabId) return;
 
-    const blockPagePath = site ?
-        `src/blocked/block.html?blockedRule=${encodeURIComponent(site)}${blockedUrl ? `#${blockedUrl}` : ""}` :
-        "src/blocked/block.html";
+    const blockPageUrl = getExtensionUrl("src/blocked/block.html");
+    const blockPageContext = site ?
+        `?blockedRule=${encodeURIComponent(site)}${blockedUrl ? `#${blockedUrl}` : ""}` :
+        "";
 
     await extensionTabs.update(tabId, {
-        url: getExtensionUrl(blockPagePath)
+        url: `${blockPageUrl}${blockPageContext}`
     });
 }
 
@@ -566,8 +603,11 @@ imageInput.onchange = () => {
 };
 
 resetImageButton.onclick = () => {
-    storage.remove(BLOCKED_IMAGE_STORAGE_KEY).then(() => {
-        renderImageState(false);
+    return storage.remove([
+        BLOCKED_IMAGE_STORAGE_KEY,
+        BLOCKED_IMAGE_FILE_NAME_STORAGE_KEY
+    ]).then(() => {
+        renderImageState();
         setImageHint("Default block image restored.");
     });
 };
@@ -610,8 +650,14 @@ initializeCurrentTabContext().then(() => storage.get(["blockedSites", TEMPORARY_
     setHint(getErrorMessage(error, "Could not load blocked sites."), true);
 });
 
-storage.get([BLOCKED_IMAGE_STORAGE_KEY]).then((data) => {
-    renderImageState(Boolean(data[BLOCKED_IMAGE_STORAGE_KEY]));
+storage.get([
+    BLOCKED_IMAGE_STORAGE_KEY,
+    BLOCKED_IMAGE_FILE_NAME_STORAGE_KEY
+]).then((data) => {
+    renderImageState(
+        data[BLOCKED_IMAGE_STORAGE_KEY],
+        data[BLOCKED_IMAGE_FILE_NAME_STORAGE_KEY]
+    );
 }).catch((error) => {
     setImageHint(getErrorMessage(error, "Could not load image state."), true);
 });
