@@ -65,6 +65,7 @@ let currentUnblockChallenge = null;
 let currentBlockedRule = null;
 let currentBlockedUrl = null;
 let currentTabId = null;
+let freshRules = new Set();
 
 function createMemoryStorage() {
     let state = { blockedSites: [], temporaryUnblocks: {} };
@@ -138,13 +139,31 @@ function render(sites, temporaryUnblocks = currentTemporaryUnblocks) {
         };
 
         const remove = documentRef.createElement("button");
-        remove.className = "remove-button";
+        const isFreshRule = freshRules.has(site);
+        remove.className = isFreshRule ?
+            "remove-button remove-button--undo" :
+            "remove-button";
         remove.type = "button";
-        remove.textContent = "×";
-        remove.setAttribute("aria-label", `Remove ${site}`);
-        remove.title = "Remove blocked site";
+        remove.textContent = isFreshRule ? "Undo" : "×";
+        remove.setAttribute(
+            "aria-label",
+            isFreshRule ? `Undo adding ${site}` : `Remove ${site}`
+        );
+        remove.title = isFreshRule ?
+            "Undo adding this blocked site" :
+            "Remove blocked site";
 
         remove.onclick = () => {
+            if (isFreshRule) {
+                return removeBlockedSite(site)
+                    .then(() => {
+                        freshRules.delete(site);
+                    })
+                    .catch((error) => {
+                        setHint(getErrorMessage(error, "Could not remove blocked site."), true);
+                    });
+            }
+
             openRemoveDialog(site);
         };
 
@@ -182,13 +201,6 @@ function getCurrentUnblockableSite(sites) {
     }
 
     return null;
-}
-
-function save(sites, callback) {
-    return storage.set({ blockedSites: sites }).then(() => {
-        render(sites, currentTemporaryUnblocks);
-        return callback?.();
-    });
 }
 
 function removeBlockedSite(site) {
@@ -533,13 +545,20 @@ function saveRule(rule, successMessage, duplicateMessage, callback) {
             return callback?.();
         }
 
-        return save([...sites, rule], () => {
-            input.value = "";
-            setHint(successMessage);
-            return callback?.();
-        });
+        const nextSites = [...sites, rule];
+
+        return storage
+            .set({ blockedSites: nextSites })
+            .then(() => {
+                freshRules.add(rule);
+                render(nextSites, currentTemporaryUnblocks);
+                input.value = "";
+                setHint(successMessage);
+                return callback?.();
+            });
     });
 }
+
 
 async function openBlockPage(tabId, site, blockedUrl = "") {
     if (!tabId) return;

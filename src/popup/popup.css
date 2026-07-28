@@ -468,6 +468,18 @@ h2 {
     color: var(--danger);
 }
 
+.remove-button--undo {
+    background: rgba(37, 99, 235, 0.1);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.remove-button--undo:hover {
+    background: rgba(37, 99, 235, 0.2);
+    color: var(--accent);
+}
+
 .confirm-dialog {
     width: min(318px, calc(100vw - 28px));
     padding: 0;
