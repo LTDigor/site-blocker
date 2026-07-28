@@ -6,7 +6,7 @@ test("content fallback redirects blocked YouTube pages", async (t) => {
         blockedSites: ["youtube.com"]
     };
     const redirects = [];
-    const { cleanup } = await setupContentScriptTest({
+    const { chrome, cleanup } = await setupContentScriptTest({
         state,
         url: "https://www.youtube.com/watch?v=abc123",
         redirects
@@ -18,6 +18,9 @@ test("content fallback redirects blocked YouTube pages", async (t) => {
 
     assert.deepEqual(redirects, [
         "chrome-extension://test/src/blocked/block.html?blockedRule=youtube.com#https://www.youtube.com/watch?v=abc123"
+    ]);
+    assert.deepEqual(chrome.runtime.requestedPaths, [
+        "src/blocked/block.html"
     ]);
 });
 
@@ -286,6 +289,7 @@ async function setupContentScriptTest({ state, chrome, browser, url, redirects }
     };
 
     return {
+        chrome: globalThis.chrome,
         clearedIntervals,
         location: globalThis.location,
         runIntervals() {
@@ -307,7 +311,9 @@ function createChromeMock(state) {
     return {
         state,
         runtime: {
+            requestedPaths: [],
             getURL(path) {
+                this.requestedPaths.push(path);
                 return `chrome-extension://test/${path}`;
             }
         },

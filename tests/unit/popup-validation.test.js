@@ -2,11 +2,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+    getRuleType,
     getCurrentSiteFromUrl,
     normalizeStoredRules,
     validateLocalImageFile,
     validateRuleInput
 } from "../../src/popup/validation.js";
+
+test("classifies domain, path, and regex rules for popup labels", () => {
+    assert.equal(getRuleType("example.com"), "domain");
+    assert.equal(getRuleType("example.com/news"), "path");
+    assert.equal(getRuleType("ozon.ru/^$"), "regex");
+});
 
 test("accepts plain domains, paths, URLs, regex paths, localhost, and IDN domains", () => {
     const validRules = [
@@ -32,6 +39,13 @@ test("preserves question-mark quantifiers in regex path rules", () => {
     assert.deepEqual(validateRuleInput("example.com/^articles?$"), {
         isValid: true,
         value: "example.com/^articles?$"
+    });
+});
+
+test("preserves an exact root-only regex path rule", () => {
+    assert.deepEqual(validateRuleInput("ozon.ru/^$"), {
+        isValid: true,
+        value: "ozon.ru/^$"
     });
 });
 

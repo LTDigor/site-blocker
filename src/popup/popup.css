@@ -18,9 +18,7 @@
 
 body {
     width: 360px;
-    height: 560px;
     margin: 0;
-    overflow: hidden;
     background:
         linear-gradient(180deg, #eaf1ff 0, rgba(234, 241, 255, 0) 150px),
         var(--bg);
@@ -35,24 +33,9 @@ input {
 
 .popup-shell {
     display: grid;
-    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    grid-auto-rows: auto;
     gap: 14px;
-    height: 100vh;
     padding: 18px;
-    overflow: hidden;
-}
-
-.popup-shell:has(.current-block-section.is-hidden) {
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-}
-
-.popup-shell:has(.rules-section.is-collapsed) {
-    grid-template-rows: repeat(5, auto);
-    align-content: start;
-}
-
-.popup-shell:has(.current-block-section.is-hidden):has(.rules-section.is-collapsed) {
-    grid-template-rows: repeat(4, auto);
 }
 
 .popup-header {
@@ -198,11 +181,39 @@ h2 {
     grid-row: 1 / span 2;
 }
 
+.image-summary {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px 0;
+}
+
+.image-preview {
+    width: 56px;
+    height: 56px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #000000;
+    object-fit: cover;
+}
+
+.image-file-name {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 750;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .image-controls {
     display: grid;
     grid-template-columns: 1fr 82px;
     gap: 8px;
-    padding: 14px 14px 9px;
+    padding: 10px 14px 9px;
 }
 
 .image-picker,
@@ -279,17 +290,10 @@ h2 {
 
 .rules-section {
     overflow: hidden;
-    min-height: 0;
-}
-
-.rules-section:not(.is-collapsed) {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
 }
 
 .rules-content {
-    min-height: 0;
-    overflow-y: auto;
+    overflow: visible;
 }
 
 .section-header {
@@ -399,6 +403,18 @@ h2 {
     font-weight: 650;
     line-height: 1.35;
     overflow-wrap: anywhere;
+}
+
+.rule-type {
+    justify-self: start;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: #e4edff;
+    color: var(--accent);
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.2;
+    text-transform: uppercase;
 }
 
 .rule-status {
