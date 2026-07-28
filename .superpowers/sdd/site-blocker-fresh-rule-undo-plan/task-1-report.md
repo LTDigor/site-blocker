@@ -74,3 +74,40 @@ node --test tests/unit/popup-current-site.test.js tests/unit/popup-css.test.js
 
 ### Coverage
 - Reuses existing popup-focused coverage for list render/remove flows, now explicitly covers cross-session reopen behavior for freshly added rules.
+
+## Final-fix review round
+
+### Changes
+- `src/popup/popup.js`
+  - Conditionalized remove button accessibility semantics for fresh rules (`Undo adding <site>`, title `Undo adding this blocked site`) while retaining existing `Remove <site>` semantics for normal rules.
+  - Wrapped fresh rule remove flow with error handling to surface storage failures via `setHint(...)`, while keeping fresh status until deletion succeeds.
+- `src/popup/popup.css`
+  - Set `.remove-button--undo:hover` text color to `var(--accent)`.
+- `tests/unit/popup-current-site.test.js`
+  - Added assertions for fresh Undo and normal remove accessibility semantics.
+  - Awaited fresh Undo button handler promises directly.
+  - Added regression for storage-rejection on fresh Undo and successful retry behavior.
+
+### RED verification (focused)
+Command:
+```bash
+node --test tests/unit/popup-current-site.test.js tests/unit/popup-css.test.js
+```
+Result before fix: 31 passed, 1 failed (`a failed fresh Undo keeps the rule and retries successfully`) due missing/handled-error behavior on fresh Undo failures (expected hint and retained rule semantics).
+
+### GREEN verification (focused)
+Command:
+```bash
+node --test tests/unit/popup-current-site.test.js tests/unit/popup-css.test.js
+```
+Result: 32 passed, 0 failed.
+
+### Full suite verification
+Command:
+```bash
+node --test
+```
+Result: 100 passed, 0 failed.
+
+### Coverage
+- Focused coverage now includes popup remove-a11y assertions, storage-failure simulation for fresh Undo, and retry path, in addition to existing popup CSS/accessibility checks.

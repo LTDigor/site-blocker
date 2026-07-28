@@ -249,10 +249,11 @@ test("freshly added rules can be undone immediately without challenge", async (t
     const removeButton = elements.list.children[0].children[2];
     assert.equal(removeButton.textContent, "Undo");
     assert.equal(removeButton.className.includes("remove-button--undo"), true);
+    assert.equal(removeButton["aria-label"], "Undo adding example.com");
+    assert.equal(removeButton.title, "Undo adding this blocked site");
     assert.equal(elements.unblockDialog.open, false);
 
-    removeButton.onclick();
-    await Promise.resolve();
+    await removeButton.onclick();
 
     assert.deepEqual(state.blockedSites, []);
     assert.equal(elements.unblockDialog.open, false);
@@ -285,9 +286,10 @@ test("multiple fresh rules each get Undo controls and can be undone independentl
 
     assert.equal(firstRemoveButton.textContent, "Undo");
     assert.equal(secondRemoveButton.textContent, "Undo");
+    assert.equal(firstRemoveButton["aria-label"], "Undo adding example.com");
+    assert.equal(secondRemoveButton["aria-label"], "Undo adding openai.com");
 
-    firstRemoveButton.onclick();
-    await Promise.resolve();
+    await firstRemoveButton.onclick();
 
     assert.deepEqual(state.blockedSites, ["openai.com"]);
     assert.equal(elements.list.children[0].children[2].textContent, "Undo");
@@ -312,10 +314,11 @@ test("preloaded and duplicate rules retain the challenge-dialog removal path", a
 
     const removeButton = elements.list.children[0].children[2];
     assert.equal(removeButton.textContent, "×");
+    assert.equal(removeButton["aria-label"], "Remove example.com");
+    assert.equal(removeButton.title, "Remove blocked site");
     assert.equal(elements.formHint.textContent, "This site is already in the list.");
 
-    removeButton.onclick();
-    await Promise.resolve();
+    await removeButton.onclick();
     await Promise.resolve();
 
     assert.equal(elements.unblockDialog.open, true);
@@ -350,8 +353,7 @@ test("removing a fresh rule clears temporary unblock state without challenge", a
     assert.equal(elements.currentBlockStatus.textContent.startsWith("Unblocked until "), true);
 
     const removeButton = elements.list.children[0].children[2];
-    removeButton.onclick();
-    await Promise.resolve();
+    await removeButton.onclick();
 
     assert.deepEqual(state.temporaryUnblocks, {});
     assert.deepEqual(state.blockedSites, []);
@@ -373,8 +375,7 @@ test("a re-added rule is fresh again and stays undoable", async (t) => {
     });
 
     const removeButton = elements.list.children[0].children[2];
-    removeButton.onclick();
-    await Promise.resolve();
+    await removeButton.onclick();
 
     assert.deepEqual(state.blockedSites, []);
 
@@ -385,8 +386,7 @@ test("a re-added rule is fresh again and stays undoable", async (t) => {
 
     const readdRemoveButton = elements.list.children[0].children[2];
     assert.equal(readdRemoveButton.textContent, "Undo");
-    readdRemoveButton.onclick();
-    await Promise.resolve();
+    await readdRemoveButton.onclick();
     assert.deepEqual(state.blockedSites, []);
 });
 
@@ -421,14 +421,62 @@ test("fresh rule does not stay fresh after reopening popup", async (t) => {
     const removeButton = elements.list.children[0].children[2];
     assert.equal(removeButton.textContent, "×");
     assert.equal(removeButton.className.includes("remove-button--undo"), false);
+    assert.equal(removeButton["aria-label"], "Remove example.com");
+    assert.equal(removeButton.title, "Remove blocked site");
 
-    removeButton.onclick();
-    await Promise.resolve();
+    await removeButton.onclick();
     await Promise.resolve();
 
     assert.equal(elements.unblockDialog.open, true);
     assert.equal(elements.challengeDialogTitle.textContent, "Remove blocked site?");
     assert.deepEqual(state.blockedSites, ["example.com"]);
+});
+
+test("a failed fresh Undo keeps the rule and retries successfully", async (t) => {
+    const { elements, chrome, state, cleanup } = await setupPopupTest({
+        activeTab: {
+            id: 42,
+            url: "https://example.com/"
+        }
+    });
+    t.after(cleanup);
+
+    elements.siteInput.value = "example.com";
+    await elements.ruleForm.onsubmit({
+        preventDefault() {}
+    });
+
+    const removeButton = elements.list.children[0].children[2];
+    const originalSet = chrome.storage.local.set;
+    const originalLastError = chrome.runtime.lastError;
+    let shouldFail = true;
+
+    chrome.storage.local.set = (nextState, callback) => {
+        if (shouldFail) {
+            shouldFail = false;
+            chrome.runtime.lastError = { message: "Storage unavailable" };
+            callback?.();
+            return;
+        }
+
+        return originalSet(nextState, callback);
+    };
+
+    await removeButton.onclick();
+
+    assert.equal(elements.formHint.textContent, "Storage unavailable");
+    assert.equal(elements.formHint.classList.has("is-error"), true);
+    assert.equal(removeButton.textContent, "Undo");
+    assert.equal(removeButton["aria-label"], "Undo adding example.com");
+    assert.deepEqual(state.blockedSites, ["example.com"]);
+
+    chrome.storage.local.set = originalSet;
+    chrome.runtime.lastError = originalLastError;
+    await removeButton.onclick();
+
+    assert.deepEqual(state.blockedSites, []);
+    assert.equal(elements.formHint.classList.has("is-error"), false);
+    assert.equal(elements.formHint.textContent, "Blocked site removed.");
 });
 
 test("temporarily unblocking a blocked site confirms with block image preview", async (t) => {

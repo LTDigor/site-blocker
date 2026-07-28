@@ -145,14 +145,23 @@ function render(sites, temporaryUnblocks = currentTemporaryUnblocks) {
             "remove-button";
         remove.type = "button";
         remove.textContent = isFreshRule ? "Undo" : "×";
-        remove.setAttribute("aria-label", `Remove ${site}`);
-        remove.title = "Remove blocked site";
+        remove.setAttribute(
+            "aria-label",
+            isFreshRule ? `Undo adding ${site}` : `Remove ${site}`
+        );
+        remove.title = isFreshRule ?
+            "Undo adding this blocked site" :
+            "Remove blocked site";
 
         remove.onclick = () => {
             if (isFreshRule) {
-                return removeBlockedSite(site).then(() => {
-                    freshRules.delete(site);
-                });
+                return removeBlockedSite(site)
+                    .then(() => {
+                        freshRules.delete(site);
+                    })
+                    .catch((error) => {
+                        setHint(getErrorMessage(error, "Could not remove blocked site."), true);
+                    });
             }
 
             openRemoveDialog(site);
