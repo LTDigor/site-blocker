@@ -146,6 +146,24 @@ test("popup labels legacy custom images without stored file metadata", async (t)
     assert.equal(elements.imageFileName.textContent, "Custom image");
 });
 
+test("popup preserves the default image URL resolved in its incognito context", async (t) => {
+    const incognitoImageUrl = "chrome-extension://incognito-dynamic/assets/images/image.jpg";
+    const { elements, chrome, cleanup } = await setupPopupTest({
+        activeTab: {
+            id: 42,
+            url: "https://example.com/"
+        },
+        defaultImageUrl: incognitoImageUrl
+    });
+    t.after(cleanup);
+
+    assert.equal(elements.imagePreview.src, incognitoImageUrl);
+    assert.equal(
+        chrome.runtime.requestedPaths.includes("assets/images/image.jpg"),
+        false
+    );
+});
+
 test("choosing a local image saves its data and file name together", async (t) => {
     const customImage = "data:image/png;base64,new";
     const { elements, chrome, state, cleanup } = await setupPopupTest({
@@ -867,7 +885,13 @@ test("removing a blocked site requires solving the math challenge", async (t) =>
     assert.equal(elements.formHint.textContent, "Blocked site removed.");
 });
 
-async function setupPopupTest({ activeTab, initialState = {}, now, randomValues }) {
+async function setupPopupTest({
+    activeTab,
+    initialState = {},
+    now,
+    randomValues,
+    defaultImageUrl = "chrome-extension://test/assets/images/image.jpg"
+}) {
     const previousChrome = globalThis.chrome;
     const previousDocument = globalThis.document;
     const previousFileReader = globalThis.FileReader;
@@ -875,6 +899,7 @@ async function setupPopupTest({ activeTab, initialState = {}, now, randomValues 
     const previousMathRandom = Math.random;
 
     const elements = createPopupElements();
+    elements.imagePreview.src = defaultImageUrl;
     const state = {
         blockedSites: [],
         ...initialState

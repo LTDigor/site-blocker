@@ -50,9 +50,7 @@ const BLOCKED_IMAGE_STORAGE_KEY = "blockedImageDataUrl";
 const BLOCKED_IMAGE_FILE_NAME_STORAGE_KEY = "blockedImageFileName";
 const TEMPORARY_UNBLOCKS_KEY = "temporaryUnblocks";
 const TEMPORARY_UNBLOCK_DURATION_MS = 5 * 60 * 1000;
-const DEFAULT_BLOCK_IMAGE_URL = hasExtensionApi() ?
-    getExtensionUrl("assets/images/image.jpg") :
-    "../../assets/images/image.jpg";
+const DEFAULT_BLOCK_IMAGE_URL = imagePreview.src || "../../assets/images/image.jpg";
 
 const storage = hasExtensionApi() ? extensionStorage.local : createMemoryStorage();
 let areRulesExpanded = false;
