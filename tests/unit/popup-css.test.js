@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-test("popup grows naturally without an internal blocked-sites scroll trap", async () => {
+test("popup root stays 360px wide while blocked sites expand", async () => {
     const css = await readFile(new URL("../../src/popup/popup.css", import.meta.url), "utf8");
     const rootRule = getRule(css, ":root");
     const bodyRule = getRule(css, "body");
@@ -11,9 +11,14 @@ test("popup grows naturally without an internal blocked-sites scroll trap", asyn
 
     assert.match(
         rootRule,
-        /(^|\n)\s*scrollbar-gutter:\s*stable;/,
-        "opening a tall blocked-sites list must not add scrollbar width to the popup",
+        /(^|\n)\s*width:\s*360px;/,
+        "the root must own the popup width so Chrome cannot widen the viewport around a 360px body",
     );
+    assert.match(rootRule, /(^|\n)\s*min-width:\s*360px;/);
+    assert.match(rootRule, /(^|\n)\s*max-width:\s*360px;/);
+    assert.match(rootRule, /(^|\n)\s*overflow-x:\s*hidden;/);
+    assert.doesNotMatch(rootRule, /scrollbar-gutter/);
+    assert.match(bodyRule, /(^|\n)\s*width:\s*360px;/);
     assert.doesNotMatch(bodyRule, /(^|\n)\s*height:\s*560px;/);
     assert.doesNotMatch(bodyRule, /(^|\n)\s*overflow:\s*hidden;/);
     assert.doesNotMatch(shellRule, /(^|\n)\s*height:\s*100vh;/);
