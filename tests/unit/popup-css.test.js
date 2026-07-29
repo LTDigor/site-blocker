@@ -4,10 +4,16 @@ import test from "node:test";
 
 test("popup grows naturally without an internal blocked-sites scroll trap", async () => {
     const css = await readFile(new URL("../../src/popup/popup.css", import.meta.url), "utf8");
+    const rootRule = getRule(css, ":root");
     const bodyRule = getRule(css, "body");
     const shellRule = getRule(css, "\\.popup-shell");
     const rulesContentRule = getRule(css, "\\.rules-content");
 
+    assert.match(
+        rootRule,
+        /(^|\n)\s*scrollbar-gutter:\s*stable;/,
+        "opening a tall blocked-sites list must not add scrollbar width to the popup",
+    );
     assert.doesNotMatch(bodyRule, /(^|\n)\s*height:\s*560px;/);
     assert.doesNotMatch(bodyRule, /(^|\n)\s*overflow:\s*hidden;/);
     assert.doesNotMatch(shellRule, /(^|\n)\s*height:\s*100vh;/);
